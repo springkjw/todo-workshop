@@ -1,9 +1,18 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import test from "node:test";
+import assert from "node:assert/strict";
 
-import { createApp } from '../app';
-import { createMongoTodoService } from '../server';
-import type { CreateTodoDto, TodoDto, TodoService, UpdateTodoDto } from '../types/todoDto';
+import { createApp } from "../app";
+import { createMongoTodoService } from "../server";
+import type {
+  CreateTodoDto,
+  TodoDto,
+  TodoService,
+  UpdateTodoDto,
+} from "../types/todoDto";
+
+// 백엔드 테스트는 Mock 데이터를 이용해서 테스트 진행
+// 데이터베이스 연결이나 서버 시작 등의 부수 효과는 테스트 외부에서 진행
+// Node 에서는 Faker 라이브러리 사용
 
 interface FakeTodoRecord {
   _id: { toString(): string };
@@ -23,14 +32,16 @@ function createFakeTodoQuery(todos: FakeTodoRecord[]): FakeTodoQuery {
   };
 }
 
-function createTestTodoService(overrides: Partial<TodoService> = {}): TodoService {
+function createTestTodoService(
+  overrides: Partial<TodoService> = {},
+): TodoService {
   return {
     async listTodos() {
       return [];
     },
     async createTodo(input: CreateTodoDto) {
       return {
-        id: '1',
+        id: "1",
         title: input.title,
         completed: false,
       };
@@ -38,7 +49,7 @@ function createTestTodoService(overrides: Partial<TodoService> = {}): TodoServic
     async updateTodo(id: string, input: UpdateTodoDto) {
       return {
         id,
-        title: input.title ?? '기본 할 일',
+        title: input.title ?? "기본 할 일",
         completed: input.completed ?? false,
       };
     },
@@ -49,15 +60,18 @@ function createTestTodoService(overrides: Partial<TodoService> = {}): TodoServic
   };
 }
 
-async function withServer(todoService: TodoService, run: (baseUrl: string) => Promise<void>) {
+async function withServer(
+  todoService: TodoService,
+  run: (baseUrl: string) => Promise<void>,
+) {
   const app = createApp(todoService);
   const server = app.listen(0);
 
   try {
     const address = server.address();
 
-    if (!address || typeof address === 'string') {
-      throw new Error('테스트 서버 주소를 확인할 수 없습니다.');
+    if (!address || typeof address === "string") {
+      throw new Error("테스트 서버 주소를 확인할 수 없습니다.");
     }
 
     await run(`http://127.0.0.1:${address.port}`);
@@ -75,12 +89,12 @@ async function withServer(todoService: TodoService, run: (baseUrl: string) => Pr
   }
 }
 
-test('createMongoTodoService maps mongo documents to the existing todo DTO contract', async () => {
+test("createMongoTodoService maps mongo documents to the existing todo DTO contract", async () => {
   const fakeTodo: FakeTodoRecord = {
     _id: {
-      toString: () => 'mongo-id-1',
+      toString: () => "mongo-id-1",
     },
-    title: '몽고 연결',
+    title: "몽고 연결",
     completed: true,
   };
 
@@ -102,39 +116,47 @@ test('createMongoTodoService maps mongo documents to the existing todo DTO contr
   await assert.doesNotReject(async () => {
     assert.deepEqual(await todoService.listTodos(), [
       {
-        id: 'mongo-id-1',
-        title: '몽고 연결',
+        id: "mongo-id-1",
+        title: "몽고 연결",
         completed: true,
       },
     ]);
-    assert.deepEqual(await todoService.createTodo({ title: '몽고 연결' }), {
-      id: 'mongo-id-1',
-      title: '몽고 연결',
+    assert.deepEqual(await todoService.createTodo({ title: "몽고 연결" }), {
+      id: "mongo-id-1",
+      title: "몽고 연결",
       completed: true,
     });
-    assert.deepEqual(await todoService.updateTodo('507f1f77bcf86cd799439011', { title: '수정됨' }), {
-      id: 'mongo-id-1',
-      title: '몽고 연결',
-      completed: true,
-    });
-    assert.equal(await todoService.deleteTodo('507f1f77bcf86cd799439011'), true);
+    assert.deepEqual(
+      await todoService.updateTodo("507f1f77bcf86cd799439011", {
+        title: "수정됨",
+      }),
+      {
+        id: "mongo-id-1",
+        title: "몽고 연결",
+        completed: true,
+      },
+    );
+    assert.equal(
+      await todoService.deleteTodo("507f1f77bcf86cd799439011"),
+      true,
+    );
   });
 });
 
-test('createMongoTodoService lists todos with an explicit oldest-first mongo sort', async () => {
+test("createMongoTodoService lists todos with an explicit oldest-first mongo sort", async () => {
   let receivedSort: { _id: 1 } | undefined;
   const firstTodo: FakeTodoRecord = {
     _id: {
-      toString: () => 'mongo-id-1',
+      toString: () => "mongo-id-1",
     },
-    title: '먼저 만든 할 일',
+    title: "먼저 만든 할 일",
     completed: false,
   };
   const secondTodo: FakeTodoRecord = {
     _id: {
-      toString: () => 'mongo-id-2',
+      toString: () => "mongo-id-2",
     },
-    title: '나중에 만든 할 일',
+    title: "나중에 만든 할 일",
     completed: true,
   };
 
@@ -160,20 +182,20 @@ test('createMongoTodoService lists todos with an explicit oldest-first mongo sor
 
   assert.deepEqual(await todoService.listTodos(), [
     {
-      id: 'mongo-id-1',
-      title: '먼저 만든 할 일',
+      id: "mongo-id-1",
+      title: "먼저 만든 할 일",
       completed: false,
     },
     {
-      id: 'mongo-id-2',
-      title: '나중에 만든 할 일',
+      id: "mongo-id-2",
+      title: "나중에 만든 할 일",
       completed: true,
     },
   ]);
   assert.deepEqual(receivedSort, { _id: 1 });
 });
 
-test('createMongoTodoService treats an invalid mongo id as not found instead of crashing', async () => {
+test("createMongoTodoService treats an invalid mongo id as not found instead of crashing", async () => {
   let updateCalled = false;
   let deleteCalled = false;
 
@@ -182,7 +204,7 @@ test('createMongoTodoService treats an invalid mongo id as not found instead of 
       return createFakeTodoQuery([]);
     },
     async create() {
-      throw new Error('create should not be called in this test');
+      throw new Error("create should not be called in this test");
     },
     async findByIdAndUpdate() {
       updateCalled = true;
@@ -194,13 +216,16 @@ test('createMongoTodoService treats an invalid mongo id as not found instead of 
     },
   });
 
-  assert.equal(await todoService.updateTodo('not-a-mongo-id', { completed: true }), null);
-  assert.equal(await todoService.deleteTodo('not-a-mongo-id'), false);
+  assert.equal(
+    await todoService.updateTodo("not-a-mongo-id", { completed: true }),
+    null,
+  );
+  assert.equal(await todoService.deleteTodo("not-a-mongo-id"), false);
   assert.equal(updateCalled, false);
   assert.equal(deleteCalled, false);
 });
 
-test('GET /api/todos returns the plain todo array contract', async () => {
+test("GET /api/todos returns the plain todo array contract", async () => {
   await withServer(createTestTodoService(), async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/todos`);
     const body = await response.json();
@@ -210,32 +235,41 @@ test('GET /api/todos returns the plain todo array contract', async () => {
   });
 });
 
-test('development browser requests from Vite receive the minimal CORS headers', async () => {
+test("development browser requests from Vite receive the minimal CORS headers", async () => {
   await withServer(createTestTodoService(), async (baseUrl) => {
     const preflightResponse = await fetch(`${baseUrl}/api/todos`, {
-      method: 'OPTIONS',
+      method: "OPTIONS",
       headers: {
-        origin: 'http://localhost:5173',
-        'access-control-request-method': 'POST',
+        origin: "http://localhost:5173",
+        "access-control-request-method": "POST",
       },
     });
 
     assert.equal(preflightResponse.status, 204);
-    assert.equal(preflightResponse.headers.get('access-control-allow-origin'), 'http://localhost:5173');
-    assert.equal(preflightResponse.headers.get('access-control-allow-methods'), 'GET,POST,PUT,DELETE,OPTIONS');
+    assert.equal(
+      preflightResponse.headers.get("access-control-allow-origin"),
+      "http://localhost:5173",
+    );
+    assert.equal(
+      preflightResponse.headers.get("access-control-allow-methods"),
+      "GET,POST,PUT,DELETE,OPTIONS",
+    );
 
     const response = await fetch(`${baseUrl}/api/todos`, {
       headers: {
-        origin: 'http://localhost:5173',
+        origin: "http://localhost:5173",
       },
     });
 
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+    assert.equal(
+      response.headers.get("access-control-allow-origin"),
+      "http://localhost:5173",
+    );
   });
 });
 
-test('POST /api/todos returns the created todo object', async () => {
+test("POST /api/todos returns the created todo object", async () => {
   let receivedInput: CreateTodoDto | undefined;
 
   await withServer(
@@ -244,7 +278,7 @@ test('POST /api/todos returns the created todo object', async () => {
         receivedInput = input;
 
         return {
-          id: '1',
+          id: "1",
           title: input.title,
           completed: false,
         };
@@ -252,12 +286,12 @@ test('POST /api/todos returns the created todo object', async () => {
     }),
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/api/todos`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
         },
         body: JSON.stringify({
-          title: '워크숍 자료 정리',
+          title: "워크숍 자료 정리",
         }),
       });
 
@@ -265,18 +299,18 @@ test('POST /api/todos returns the created todo object', async () => {
 
       assert.equal(response.status, 201);
       assert.deepEqual(receivedInput, {
-        title: '워크숍 자료 정리',
+        title: "워크숍 자료 정리",
       });
       assert.deepEqual(body, {
-        id: '1',
-        title: '워크숍 자료 정리',
+        id: "1",
+        title: "워크숍 자료 정리",
         completed: false,
       });
     },
   );
 });
 
-test('POST /api/todos rejects an invalid title payload before the service layer', async () => {
+test("POST /api/todos rejects an invalid title payload before the service layer", async () => {
   let createCalled = false;
 
   await withServer(
@@ -284,7 +318,7 @@ test('POST /api/todos rejects an invalid title payload before the service layer'
       async createTodo(input: CreateTodoDto): Promise<TodoDto> {
         createCalled = true;
         return {
-          id: '1',
+          id: "1",
           title: input.title,
           completed: false,
         };
@@ -292,9 +326,9 @@ test('POST /api/todos rejects an invalid title payload before the service layer'
     }),
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/api/todos`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
         },
         body: JSON.stringify({
           title: 123,
@@ -306,13 +340,13 @@ test('POST /api/todos rejects an invalid title payload before the service layer'
       assert.equal(response.status, 400);
       assert.equal(createCalled, false);
       assert.deepEqual(body, {
-        message: 'Title must be a non-empty string',
+        message: "Title must be a non-empty string",
       });
     },
   );
 });
 
-test('POST /api/todos returns a 400 JSON error for malformed JSON input', async () => {
+test("POST /api/todos returns a 400 JSON error for malformed JSON input", async () => {
   let createCalled = false;
 
   await withServer(
@@ -320,7 +354,7 @@ test('POST /api/todos returns a 400 JSON error for malformed JSON input', async 
       async createTodo(input: CreateTodoDto): Promise<TodoDto> {
         createCalled = true;
         return {
-          id: '1',
+          id: "1",
           title: input.title,
           completed: false,
         };
@@ -328,9 +362,9 @@ test('POST /api/todos returns a 400 JSON error for malformed JSON input', async 
     }),
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/api/todos`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
         },
         body: '{"title":',
       });
@@ -340,37 +374,40 @@ test('POST /api/todos returns a 400 JSON error for malformed JSON input', async 
       assert.equal(response.status, 400);
       assert.equal(createCalled, false);
       assert.deepEqual(body, {
-        message: 'Invalid JSON payload',
+        message: "Invalid JSON payload",
       });
     },
   );
 });
 
-test('PUT /api/todos/:id returns the updated todo object', async () => {
+test("PUT /api/todos/:id returns the updated todo object", async () => {
   let receivedId: string | undefined;
   let receivedInput: UpdateTodoDto | undefined;
 
   await withServer(
     createTestTodoService({
-      async updateTodo(id: string, input: UpdateTodoDto): Promise<TodoDto | null> {
+      async updateTodo(
+        id: string,
+        input: UpdateTodoDto,
+      ): Promise<TodoDto | null> {
         receivedId = id;
         receivedInput = input;
 
         return {
           id,
-          title: input.title ?? '기본 할 일',
+          title: input.title ?? "기본 할 일",
           completed: input.completed ?? false,
         };
       },
     }),
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/api/todos/1`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
         },
         body: JSON.stringify({
-          title: '테스트 보강',
+          title: "테스트 보강",
           completed: true,
         }),
       });
@@ -378,43 +415,46 @@ test('PUT /api/todos/:id returns the updated todo object', async () => {
       const body = await response.json();
 
       assert.equal(response.status, 200);
-      assert.equal(receivedId, '1');
+      assert.equal(receivedId, "1");
       assert.deepEqual(receivedInput, {
-        title: '테스트 보강',
+        title: "테스트 보강",
         completed: true,
       });
       assert.deepEqual(body, {
-        id: '1',
-        title: '테스트 보강',
+        id: "1",
+        title: "테스트 보강",
         completed: true,
       });
     },
   );
 });
 
-test('PUT /api/todos/:id rejects invalid title and completed payloads before the service layer', async () => {
+test("PUT /api/todos/:id rejects invalid title and completed payloads before the service layer", async () => {
   let updateCalled = false;
 
   await withServer(
     createTestTodoService({
-      async updateTodo(id: string, input: UpdateTodoDto): Promise<TodoDto | null> {
+      async updateTodo(
+        id: string,
+        input: UpdateTodoDto,
+      ): Promise<TodoDto | null> {
         updateCalled = true;
         return {
           id,
-          title: input.title ?? '기본 할 일',
+          title: input.title ?? "기본 할 일",
           completed: input.completed ?? false,
         };
       },
     }),
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/api/todos/1`, {
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'content-type': 'application/json',
+          "content-type": "application/json",
         },
         body: JSON.stringify({
-          title: '',
-          completed: 'yes',
+          title: "",
+          completed: "yes",
         }),
       });
 
@@ -423,13 +463,13 @@ test('PUT /api/todos/:id rejects invalid title and completed payloads before the
       assert.equal(response.status, 400);
       assert.equal(updateCalled, false);
       assert.deepEqual(body, {
-        message: 'Title must be a non-empty string',
+        message: "Title must be a non-empty string",
       });
     },
   );
 });
 
-test('DELETE /api/todos/:id returns a small confirmation payload', async () => {
+test("DELETE /api/todos/:id returns a small confirmation payload", async () => {
   let receivedId: string | undefined;
 
   await withServer(
@@ -441,15 +481,15 @@ test('DELETE /api/todos/:id returns a small confirmation payload', async () => {
     }),
     async (baseUrl) => {
       const response = await fetch(`${baseUrl}/api/todos/1`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
 
       const body = await response.json();
 
       assert.equal(response.status, 200);
-      assert.equal(receivedId, '1');
+      assert.equal(receivedId, "1");
       assert.deepEqual(body, {
-        message: 'Todo deleted',
+        message: "Todo deleted",
       });
     },
   );

@@ -1,26 +1,29 @@
-import type { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction } from "express";
 
-import type { TodoService } from '../types/todoDto';
+import type { TodoService } from "../types/todoDto";
 
 function isNonEmptyTitle(value: unknown) {
-  return typeof value === 'string' && value.trim().length > 0;
+  return typeof value === "string" && value.trim().length > 0;
 }
 
-function validateCreatePayload(body: Request['body']) {
+function validateCreatePayload(body: Request["body"]) {
   if (!isNonEmptyTitle(body.title)) {
-    return 'Title must be a non-empty string';
+    return "Title must be a non-empty string";
   }
 
   return null;
 }
 
-function validateUpdatePayload(body: Request['body']) {
-  if (typeof body.title !== 'undefined' && !isNonEmptyTitle(body.title)) {
-    return 'Title must be a non-empty string';
+function validateUpdatePayload(body: Request["body"]) {
+  if (typeof body.title !== "undefined" && !isNonEmptyTitle(body.title)) {
+    return "Title must be a non-empty string";
   }
 
-  if (typeof body.completed !== 'undefined' && typeof body.completed !== 'boolean') {
-    return 'Completed must be a boolean';
+  if (
+    typeof body.completed !== "undefined" &&
+    typeof body.completed !== "boolean"
+  ) {
+    return "Completed must be a boolean";
   }
 
   return null;
@@ -34,7 +37,7 @@ function sendValidationError(response: Response, message: string) {
 
 function sendNotFound(response: Response) {
   response.status(404).json({
-    message: 'Todo not found',
+    message: "Todo not found",
   });
 }
 
@@ -64,6 +67,8 @@ export function createTodoController(todoService: TodoService) {
           title: request.body.title.trim(),
         });
 
+        // 200 OK: 기존 리소스를 수정했을 때
+        // 201 Created: 새로운 리소스가 생성되었을 때
         response.status(201).json(todo);
       } catch (error) {
         next(error);
@@ -78,10 +83,16 @@ export function createTodoController(todoService: TodoService) {
           return;
         }
 
-        const todo = await todoService.updateTodo(request.params.id, {
-          title: typeof request.body.title === 'string' ? request.body.title.trim() : undefined,
-          completed: request.body.completed,
-        });
+        const todo = await todoService.updateTodo(
+          request.params.id as unknown as string,
+          {
+            title:
+              typeof request.body.title === "string"
+                ? request.body.title.trim()
+                : undefined,
+            completed: request.body.completed,
+          },
+        );
 
         if (!todo) {
           sendNotFound(response);
@@ -95,7 +106,9 @@ export function createTodoController(todoService: TodoService) {
     },
     async deleteTodo(request: Request, response: Response, next: NextFunction) {
       try {
-        const deleted = await todoService.deleteTodo(request.params.id);
+        const deleted = await todoService.deleteTodo(
+          request.params.id as unknown as string,
+        );
 
         if (!deleted) {
           sendNotFound(response);
@@ -103,7 +116,7 @@ export function createTodoController(todoService: TodoService) {
         }
 
         response.status(200).json({
-          message: 'Todo deleted',
+          message: "Todo deleted",
         });
       } catch (error) {
         next(error);
